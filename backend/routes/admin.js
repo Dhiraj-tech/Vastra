@@ -46,12 +46,7 @@ router.get('/dashboard', async (req, res) => {
 // Get all users
 router.get('/users', async (req, res) => {
   try {
-    // Use lean() for faster plain JavaScript objects
-    const users = await User.find()
-      .select('-password')
-      .sort({ createdAt: -1 })
-      .lean()
-      .exec();
+    const users = await User.find().select('-password').sort({ createdAt: -1 });
     res.json({ ok: true, users });
   } catch (err) {
     res.status(500).json({ ok: false, message: err.message });
@@ -110,11 +105,7 @@ router.delete('/users/:id', async (req, res) => {
 // Get all products (admin view with more details)
 router.get('/products', async (req, res) => {
   try {
-    // Use lean() for faster plain JavaScript objects
-    const products = await Product.find()
-      .sort({ createdAt: -1 })
-      .lean()
-      .exec();
+    const products = await Product.find().sort({ createdAt: -1 });
     res.json({ ok: true, products });
   } catch (err) {
     res.status(500).json({ ok: false, message: err.message });
@@ -153,17 +144,41 @@ router.put('/products/:id/approve', async (req, res) => {
   }
 });
 
-// Get all orders/carts
+// Get all orders (admin view)
 router.get('/orders', async (req, res) => {
   try {
-    // Use lean() for faster plain JavaScript objects
-    const carts = await Cart.find()
+    const Order = require('../models/Order');
+    const orders = await Order.find()
       .populate('userId', 'name email')
       .populate('items.productId')
-      .sort({ createdAt: -1 })
-      .lean()
-      .exec();
-    res.json({ ok: true, carts });
+      .sort({ createdAt: -1 });
+    res.json({ ok: true, orders });
+  } catch (err) {
+    res.status(500).json({ ok: false, message: err.message });
+  }
+});
+
+// Confirm an order (change status to 'confirmed')
+router.put('/orders/:id/confirm', async (req, res) => {
+  try {
+    const Order = require('../models/Order');
+    const order = await Order.findById(req.params.id);
+    if (!order) return res.status(404).json({ ok: false, message: 'Order not found' });
+
+    // Only allow confirming from pending
+    if (order.status !== 'pending') {
+      return res.status(400).json({ ok: false, message: 'Only pending orders can be confirmed' });
+    }
+
+    order.status = 'confirmed';
+    order.updatedAt = new Date();
+    await order.save();
+
+    const populated = await Order.findById(order._id)
+      .populate('userId', 'name email')
+      .populate('items.productId');
+
+    res.json({ ok: true, message: 'Order confirmed', order: populated });
   } catch (err) {
     res.status(500).json({ ok: false, message: err.message });
   }

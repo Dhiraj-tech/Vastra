@@ -604,6 +604,94 @@ progress {
   height: auto;
 }
 
+/* Hero image sizing: large hero with responsive heights */
+.hero-image {
+  width: 100%;
+  max-width: none;
+  height: 600px;
+  object-fit: cover;
+  display: block;
+}
+@media (max-width: 1200px) {
+  .hero-image {
+    height: 480px;
+  }
+}
+@media (max-width: 768px) {
+  .hero-image {
+    height: 320px;
+  }
+}
+
+/* About section styles */
+.about-section {
+  padding: 4rem 0;
+}
+.about-section .lead {
+  font-size: 1.125rem;
+  color: #555;
+}
+.about-image {
+  max-width: 520px;
+  width: 100%;
+  height: auto;
+  border-radius: 0.5rem;
+}
+
+/* Team section styles */
+.team-hero {
+  color: #fff;
+}
+.team-section {
+  padding: 4.5rem 0;
+}
+.team-card {
+  border: 0;
+}
+.team-photo {
+  width: auto; /* allow natural width */
+  height: auto; /* allow natural height */
+  max-width: 100%; /* fit within container */
+  max-height: 160px; /* limit visual size for layout */
+  object-fit: contain; /* preserve aspect ratio */
+}
+@media (max-width: 576px) {
+  .team-photo { max-height: 140px; }
+}
+
+/* Order history styles */
+.order-card {
+  border: 1px solid #e9ecef;
+  border-radius: 8px;
+  padding: 1rem;
+  margin-bottom: 1rem;
+  background: #fff;
+}
+.order-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.badge-status {
+  padding: 0.4rem 0.6rem;
+  border-radius: 0.5rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.badge-pending { background: #fff3cd; color: #856404; }
+.badge-confirmed { background: #d1e7dd; color: #0f5132; }
+.badge-shipped { background: #cfe2ff; color: #084298; }
+.badge-delivered { background: #d1e7dd; color: #0f5132; }
+.badge-cancelled { background: #f8d7da; color: #842029; }
+
+/* Profile dashboard */
+#dashboardNav .nav-link { cursor: pointer; }
+#dashboardNav .nav-link.active { background: #000; color: #fff; }
+#sidebarName { font-weight: 700; }
+#statOrders, #statSpent { font-size: 1.05rem; }
+
 .img-thumbnail {
   padding: 0.25rem;
   background-color: #fff;

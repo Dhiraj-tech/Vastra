@@ -14,28 +14,34 @@ async function loadHomeProducts() {
   }
 
   try {
-    // Hide loading status immediately when starting to fetch
-    if (statusEl) {
-      statusEl.style.display = 'none';
-    }
-    
+    console.log('[loadHomeProducts] Fetching products...');
     const res = await fetch('/api/products');
     
     if (!res.ok) {
+      const errorText = await res.text();
+      console.error('[loadHomeProducts] HTTP error response:', errorText);
       throw new Error(`HTTP error! status: ${res.status}`);
     }
     
     const data = await res.json();
+    console.log('[loadHomeProducts] Response:', data);
 
     if (!data?.ok) {
       throw new Error(data?.message || 'Failed to load products');
     }
 
     if (!Array.isArray(data.products)) {
+      console.error('[loadHomeProducts] Products is not an array:', data.products);
       throw new Error('Invalid products data format');
     }
 
-    // Render immediately as data arrives
+    console.log(`[loadHomeProducts] Received ${data.products.length} products`);
+
+    // Hide loading status before rendering
+    if (statusEl) {
+      statusEl.style.display = 'none';
+    }
+
     renderHomeProducts(data.products);
   } catch (err) {
     console.error('Error loading home products:', err);
@@ -55,7 +61,12 @@ function renderHomeProducts(products) {
   const grid = document.getElementById('homeProductsGrid');
   const statusEl = document.getElementById('homeProductsStatus');
   
-  if (!grid) return;
+  if (!grid) {
+    console.error('[renderHomeProducts] Grid element not found!');
+    return;
+  }
+
+  console.log(`[renderHomeProducts] Rendering ${products.length} products`);
 
   // Hide loading status if it exists
   if (statusEl) {
@@ -66,6 +77,7 @@ function renderHomeProducts(products) {
   grid.innerHTML = '';
 
   if (products.length === 0) {
+    console.log('[renderHomeProducts] No products to display');
     grid.innerHTML = `
       <div class="col-12 text-center text-muted py-5">
         No products available yet.
@@ -77,9 +89,6 @@ function renderHomeProducts(products) {
   // Show only the latest 4 products
   const latestProducts = products.slice(0, 4);
 
-  // Use DocumentFragment for batch DOM updates (faster)
-  const fragment = document.createDocumentFragment();
-
   latestProducts.forEach((product) => {
     const image = product.image || 'https://dummyimage.com/450x300/dee2e6/6c757d.jpg';
     const name = escapeHtml(product.name || 'Product');
@@ -88,11 +97,10 @@ function renderHomeProducts(products) {
     const stock = Number.isFinite(Number(product.stock)) ? Number(product.stock) : null;
     const id = product._id;
 
+    // Only show "Out" badge when stock is zero. 'Low' badge removed per request.
     const badgeHtml = stock === 0
       ? `<div class="badge bg-danger text-white position-absolute" style="top: 0.5rem; right: 0.5rem">Out</div>`
-      : (stock != null && stock > 0 && stock < 10)
-        ? `<div class="badge bg-warning text-dark position-absolute" style="top: 0.5rem; right: 0.5rem">Low</div>`
-        : '';
+      : '';
 
     const col = document.createElement('div');
     col.className = 'col mb-5';
@@ -126,11 +134,8 @@ function renderHomeProducts(products) {
       </div>
     `;
 
-    fragment.appendChild(col);
+    grid.appendChild(col);
   });
-
-  // Append all at once (single DOM operation)
-  grid.appendChild(fragment);
 
   // Show "More" button if there are more than 4 products
   const moreButton = document.getElementById('moreProductsButton');

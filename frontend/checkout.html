@@ -60,6 +60,10 @@
 </head>
 <body>
 
+  <!-- Header -->
+  <div id="header"></div>
+  <div id="social"></div>
+
     <!-- Header -->
     <div id="header"></div>
 
@@ -80,7 +84,8 @@
                             </div>
                             <div class="col-md-6 mb-3">
                                 <label for="phone" class="form-label">Phone Number *</label>
-                                <input type="tel" class="form-control" id="phone" required>
+                                <input type="tel" class="form-control" id="phone" placeholder="9876543210 or +9779876543210" inputmode="tel" pattern="(\+\d{10,15}|\d{10})" aria-describedby="phoneHelp" required>
+                                <small id="phoneHelp" class="form-text text-muted">Enter 10-digit Nepali number (will be saved as +977...) or include country code (+977...)</small>
                             </div>
                         </div>
                         <div class="mb-3">

@@ -358,27 +358,10 @@ async function submitProductData(productId, imageData) {
     const data = await response.json();
     
     if (data.ok) {
-      // Update UI immediately without full reload for better UX
-      if (productId) {
-        // Update existing product in array
-        const index = allProducts.findIndex(p => p._id === productId);
-        if (index !== -1) {
-          allProducts[index] = data.product;
-        }
-      } else {
-        // Add new product to beginning of array
-        allProducts.unshift(data.product);
-      }
-      
-      // Update display immediately
-      displayProducts();
-      
       alert('Product saved successfully!');
       $('#productModal').modal('hide');
       resetAdminImagePreview();
-      
-      // Reload in background to ensure sync (non-blocking)
-      loadProducts().catch(err => console.error('Background reload error:', err));
+      await loadProducts();
     } else {
       alert('Failed to save product: ' + data.message);
     }

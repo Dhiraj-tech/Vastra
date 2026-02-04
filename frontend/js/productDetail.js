@@ -20,6 +20,7 @@ async function loadProductDetail(productId) {
   }
 
   try {
+    console.log('[loadProductDetail] Fetching product:', productId);
     const response = await fetch(`/api/products/${productId}`);
     
     if (!response.ok) {
@@ -27,13 +28,12 @@ async function loadProductDetail(productId) {
     }
     
     const data = await response.json();
+    console.log('[loadProductDetail] Response:', data);
 
     if (data.ok && data.product) {
       currentProduct = data.product;
-      // Display product immediately
       displayProductDetail(data.product);
-      // Load related products in background (non-blocking)
-      loadRelatedProducts(data.product).catch(err => console.error('Error loading related products:', err));
+      loadRelatedProducts(data.product);
     } else {
       container.innerHTML = '<div class="alert alert-warning"><p>Product not found</p></div>';
     }
@@ -46,6 +46,8 @@ async function loadProductDetail(productId) {
 }
 
 function displayProductDetail(product) {
+  console.log('[displayProductDetail] Displaying product:', product);
+  
   const imageEl = document.getElementById('productImage');
   const nameEl = document.getElementById('productName');
   const categoryEl = document.getElementById('productCategory');
@@ -58,7 +60,6 @@ function displayProductDetail(product) {
     return;
   }
   
-  // Update all fields in one batch for better performance
   imageEl.src = product.image || 'https://dummyimage.com/450x550/cfcfcf/000000';
   nameEl.textContent = product.name || 'Product';
   categoryEl.textContent = product.category || 'N/A';
@@ -66,9 +67,11 @@ function displayProductDetail(product) {
   descEl.textContent = product.description || 'No description available';
   
   const stock = Number(product.stock) || 0;
-  stockEl.innerHTML = stock > 0 
-    ? `<span class="badge bg-success">${stock} available</span>`
-    : '<span class="badge bg-danger">Out of Stock</span>';
+  if (stock > 0) {
+    stockEl.innerHTML = `<span class="badge bg-success">${stock} available</span>`;
+  } else {
+    stockEl.innerHTML = '<span class="badge bg-danger">Out of Stock</span>';
+  }
 }
 
 function addProductToCart() {

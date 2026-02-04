@@ -8,6 +8,26 @@ document.addEventListener("DOMContentLoaded", function () {
   if (signinBtn) {
     signinBtn.style.display = 'none';
   }
+
+  // Real-time phone validation feedback
+  const phoneInput = document.getElementById('phone');
+  const phoneHelp = document.getElementById('phoneHelp');
+  if (phoneInput) {
+    phoneInput.addEventListener('input', function () {
+      const raw = this.value.replace(/[\s\-()]/g, '');
+      const local10 = /^\d{10}$/.test(raw);
+      const ok = /^\+\d{10,15}$/.test(raw) || local10;
+      if (phoneHelp) {
+        phoneHelp.style.color = ok ? 'green' : '';
+        if (local10) {
+          phoneHelp.textContent = `Phone looks good — will be saved as +977${raw.replace(/^0+/, '')}`;
+        } else {
+          phoneHelp.textContent = ok ? 'Phone looks good' : 'Format: 10 digits (e.g., 9876543210) or +countrycode (e.g., +9779876543210)';
+        }
+      }
+      this.classList.toggle('is-invalid', !ok && raw.length > 0);
+    });
+  }
 });
 
 document.getElementById("signupForm").addEventListener("submit", async function (e) {
@@ -41,10 +61,20 @@ document.getElementById("signupForm").addEventListener("submit", async function 
     return;
   }
 
-  // Phone number validation (10 digits)
-  const phonePattern = /^[0-9]{10}$/;
-  if (!phonePattern.test(phone)) {
-    errorMsg.textContent = "Phone number must be 10 digits.";
+  // Phone number validation: accept +countrycode digits (E.164) or 10-digit local numbers (auto-prefix +977)
+  function normalizePhone(p) {
+    if (!p) return p;
+    let n = p.toString().replace(/[\s\-()]/g, '');
+    // If user entered 10 digits, assume Nepal and prefix +977
+    if (/^\d{10}$/.test(n)) {
+      n = '+977' + n.replace(/^0+/, '');
+    }
+    return n;
+  }
+  const phoneNormalized = normalizePhone(phone);
+  const e164Pattern = /^\+\d{10,15}$/;
+  if (!e164Pattern.test(phoneNormalized)) {
+    errorMsg.textContent = "Phone must be 10 digits (e.g., 9876543210) or include country code (e.g., +9779876543210).";
     return;
   }
 
@@ -53,7 +83,7 @@ document.getElementById("signupForm").addEventListener("submit", async function 
     const response = await fetch('/api/auth/register', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, email, password, phone })
+      body: JSON.stringify({ name, email, password, phone: phoneNormalized })
     });
     const data = await response.json();
     if (!data.ok) {

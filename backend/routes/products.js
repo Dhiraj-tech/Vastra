@@ -34,19 +34,25 @@ router.get('/', async (req, res) => {
 
     // Public catalog should only show approved products
     // Treat older products (missing status) as approved
-    // Use lean() for faster plain JavaScript objects (no Mongoose overhead)
-    const products = await Product.find({
-      $or: [{ status: 'approved' }, { status: { $exists: false } }]
-    })
-      .sort({ createdAt: -1 })
-      .limit(100) // Limit results
-      .lean() // Return plain JS objects for faster processing
-      .exec();
+    // Use aggregation pipeline to support allowDiskUse for large datasets
+    const products = await Product.aggregate([
+      {
+        $match: {
+          $or: [{ status: 'approved' }, { status: { $exists: false } }]
+        }
+      },
+      {
+        $sort: { createdAt: -1 }
+      },
+      {
+        $limit: 100 // Limit results to prevent memory issues
+      }
+    ], { allowDiskUse: true });
     
     // Ensure products is an array
     const productsArray = Array.isArray(products) ? products : [];
     
-    // console.log(`[GET /api/products] Returning ${productsArray.length} products`);
+    console.log(`[GET /api/products] Returning ${productsArray.length} products`);
     
     res.json({ ok: true, products: productsArray });
   } catch (err) {
@@ -159,12 +165,11 @@ router.get('/:id', async (req, res) => {
     }
 
     const productId = req.params.id;
-    // console.log(`[GET /api/products/${productId}] Fetching product`);
+    console.log(`[GET /api/products/${productId}] Fetching product`);
     
-    // Use lean() for faster plain JavaScript object
-    const product = await Product.findById(productId).lean().exec();
+    const product = await Product.findById(productId);
     if (!product) {
-      // console.log(`[GET /api/products/${productId}] Product not found`);
+      console.log(`[GET /api/products/${productId}] Product not found`);
       return res.status(404).json({ ok: false, message: 'Product not found' });
     }
 
@@ -177,7 +182,7 @@ router.get('/:id', async (req, res) => {
       }
     }
     
-    // console.log(`[GET /api/products/${productId}] Returning product: ${product.name}`);
+    console.log(`[GET /api/products/${productId}] Returning product: ${product.name}`);
     res.json({ ok: true, product });
   } catch (err) {
     console.error(`[GET /api/products/${req.params.id}] Error:`, err);
@@ -203,8 +208,7 @@ router.post('/', authenticate, isAdmin, async (req, res) => {
     }
     const product = new Product({ name, description, price, image, category, stock, status: 'approved', approvedAt: new Date() });
     await product.save();
-    // Convert to plain object for faster JSON serialization
-    res.json({ ok: true, product: product.toObject() });
+    res.json({ ok: true, product });
   } catch (err) {
     res.status(500).json({ ok: false, message: err.message });
   }

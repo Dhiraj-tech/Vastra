@@ -28,17 +28,17 @@ async function loadOrders() {
 
     const data = await response.json();
     
-    if (data.ok && data.carts) {
-      allOrders = data.carts;
+    if (data.ok && data.orders) {
+      allOrders = data.orders;
       // Store original orders for search filtering
       if (typeof window !== 'undefined') {
-        window.originalOrders = data.carts;
+        window.originalOrders = data.orders;
       }
       currentPage = 1;
       displayOrders();
     } else {
       document.getElementById('ordersTableBody').innerHTML = 
-        '<tr><td colspan="5" class="text-center text-danger">Failed to load orders</td></tr>';
+        '<tr><td colspan="6" class="text-center text-danger">Failed to load orders</td></tr>';
       updatePagination();
     }
   } catch (err) {
@@ -74,6 +74,9 @@ function displayOrders() {
       return `${escapeHtml(product.name || 'Unknown')} (Qty: ${item.quantity})`;
     }).join(', ');
 
+    const statusBadge = (order.status === 'pending') ? '<span class="badge bg-warning">Pending</span>' : (order.status === 'confirmed' ? '<span class="badge bg-success">Confirmed</span>' : `<span class="badge bg-secondary">${escapeHtml(order.status)}</span>`);
+    const confirmBtn = order.status === 'pending' ? `<button class="btn btn-sm btn-success me-2" onclick="confirmOrder('${escapeJs(order._id)}')">Confirm</button>` : '';
+
     return `
       <tr>
         <td>
@@ -87,7 +90,9 @@ function displayOrders() {
           <span class="badge badge-primary">${totalItems}</span>
         </td>
         <td>${new Date(order.createdAt).toLocaleString()}</td>
+        <td>${statusBadge}</td>
         <td>
+          ${confirmBtn}
           <button class="btn btn-info btn-sm" onclick="viewOrderDetails('${escapeJs(order._id)}')">
             <i class="fas fa-eye"></i> View
           </button>
@@ -171,10 +176,84 @@ function goToPage(page) {
   document.querySelector('.card-body').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
-// View order details
+// View order details (show modal with items and shipping address)
 function viewOrderDetails(orderId) {
-  // This could open a modal with detailed order information
-  alert('Order details view - To be implemented');
+  try {
+    const order = allOrders.find(o => String(o._id) === String(orderId));
+    if (!order) {
+      alert('Order not found in current list');
+      return;
+    }
+
+    const user = order.userId || {};
+    document.getElementById('od_user').textContent = user.name || 'Unknown';
+    document.getElementById('od_email').textContent = user.email || '';
+    document.getElementById('od_created').textContent = new Date(order.createdAt).toLocaleString();
+    document.getElementById('od_status').innerHTML = (order.status === 'pending') ? '<span class="badge bg-warning">Pending</span>' : (order.status === 'confirmed' ? '<span class="badge bg-success">Confirmed</span>' : `<span class="badge bg-secondary">${order.status}</span>`);
+
+    // Shipping address
+    const ship = order.shippingAddress || order.shipping || {};
+    const addrParts = [];
+    if (ship.name) addrParts.push('<strong>' + escapeHtml(ship.name) + '</strong>');
+    if (ship.phone) addrParts.push('Phone: ' + escapeHtml(ship.phone));
+    if (ship.address) addrParts.push(escapeHtml(ship.address));
+    if (ship.city) addrParts.push(escapeHtml(ship.city));
+    if (ship.zip) addrParts.push('Zip: ' + escapeHtml(ship.zip));
+    document.getElementById('od_address').innerHTML = addrParts.join(' &middot; ');
+
+    // Items
+    const tbody = document.getElementById('od_items');
+    tbody.innerHTML = '';
+    const items = order.items || [];
+    let subtotal = 0;
+    for (const it of items) {
+      const prod = it.productId || {};
+      const price = Number(it.price || prod.price || 0);
+      const qty = Number(it.quantity || 0);
+      const row = `<tr>
+        <td>${escapeHtml(prod.name || 'Unknown')}</td>
+        <td>${qty}</td>
+        <td>₹ ${price.toFixed(2)}</td>
+        <td>₹ ${(price * qty).toFixed(2)}</td>
+      </tr>`;
+      tbody.insertAdjacentHTML('beforeend', row);
+      subtotal += price * qty;
+    }
+
+    document.getElementById('od_subtotal').textContent = '₹ ' + (order.subtotal || subtotal).toFixed(2);
+    document.getElementById('od_delivery').textContent = '₹ ' + (order.delivery || 0).toFixed(2);
+    document.getElementById('od_total').textContent = '₹ ' + (order.total || (subtotal + (order.delivery || 0))).toFixed(2);
+
+    const confirmBtn = document.getElementById('od_confirm_btn');
+    if (order.status === 'pending') {
+      confirmBtn.style.display = 'inline-block';
+      confirmBtn.onclick = async () => {
+        if (!confirm('Confirm this order?')) return;
+        try {
+          const response = await fetch(`/api/admin/orders/${order._id}/confirm`, { method: 'PUT', headers: getAuthHeaders() });
+          if (!response.ok) {
+            const data = await response.json().catch(() => null);
+            throw new Error((data && data.message) ? data.message : 'Failed to confirm');
+          }
+          alert('Order confirmed');
+          $('#orderDetailsModal').modal('hide');
+          refreshOrders();
+        } catch (err) {
+          console.error('Confirm error:', err);
+          alert('Error: ' + err.message);
+        }
+      };
+    } else {
+      confirmBtn.style.display = 'none';
+      confirmBtn.onclick = null;
+    }
+
+    // Show modal
+    $('#orderDetailsModal').modal('show');
+  } catch (err) {
+    console.error('View order error:', err);
+    alert('Failed to show order details');
+  }
 }
 
 // Helper functions for escaping HTML/JS
@@ -194,6 +273,26 @@ function escapeJs(str) {
     .replace(/\\/g, '\\\\')
     .replace(/'/g, "\\'")
     .replace(/"/g, '\\"');
+}
+
+// Confirm order (admin)
+async function confirmOrder(orderId) {
+  if (!confirm('Confirm this order?')) return;
+  try {
+    const response = await fetch(`/api/admin/orders/${orderId}/confirm`, {
+      method: 'PUT',
+      headers: getAuthHeaders()
+    });
+    if (!response.ok) {
+      const data = await response.json().catch(() => null);
+      throw new Error((data && data.message) ? data.message : 'Failed to confirm order');
+    }
+    alert('Order confirmed');
+    refreshOrders();
+  } catch (err) {
+    console.error('Error confirming order:', err);
+    alert('Error: ' + err.message);
+  }
 }
 
 // Refresh orders

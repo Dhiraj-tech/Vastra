@@ -58,12 +58,24 @@ async function loadUserProfile() {
     if (data.ok && data.user) {
       // Populate form fields
       console.log('User data from API:', data.user);
-      document.getElementById('profileName').value = data.user.name || '';
-      document.getElementById('profileEmail').value = data.user.email || '';
-      document.getElementById('profilePhone').value = data.user.phone || '';
-      document.getElementById('profileAddress').value = data.user.address || '';
-      document.getElementById('profileCity').value = data.user.city || '';
-      document.getElementById('profileZip').value = data.user.zip || '';
+      const user = data.user;
+      document.getElementById('profileName').value = user.name || '';
+      document.getElementById('profileEmail').value = user.email || '';
+      document.getElementById('profilePhone').value = user.phone || '';
+      document.getElementById('profileAddress').value = user.address || '';
+      document.getElementById('profileCity').value = user.city || '';
+      document.getElementById('profileZip').value = user.zip || '';
+
+      // Store commonly used values locally for UI elsewhere
+      if (user.name) localStorage.setItem('userName', user.name);
+      if (user.phone) localStorage.setItem('userPhone', user.phone);
+
+      // Profile avatar: keep dummy unless user has uploaded one
+      const avatarEl = document.getElementById('profileAvatar');
+      if (avatarEl) {
+        avatarEl.src = user.avatar || avatarEl.getAttribute('data-default') || avatarEl.src;
+        avatarEl.onerror = function () { avatarEl.src = avatarEl.getAttribute('data-default'); };
+      }
     } else {
       console.error('Failed to load profile:', data.message);
       alert('Failed to load profile: ' + (data.message || 'Unknown error'));
@@ -81,12 +93,13 @@ async function updateUserProfile() {
   const address = document.getElementById('profileAddress').value.trim();
   const city = document.getElementById('profileCity').value.trim();
   const zip = document.getElementById('profileZip').value.trim();
+  const phone = document.getElementById('profilePhone') ? document.getElementById('profilePhone').value.trim() : '';
 
   const successMsg = document.getElementById('successMsg');
   const errorMsg = document.getElementById('errorMsg');
 
-  successMsg.style.display = 'none';
-  errorMsg.style.display = 'none';
+  if (successMsg) successMsg.style.display = 'none';
+  if (errorMsg) errorMsg.style.display = 'none';
 
   try {
     const response = await fetch(`/api/auth/user/${userId}`, {
@@ -95,20 +108,42 @@ async function updateUserProfile() {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${token}`
       },
-      body: JSON.stringify({ address, city, zip })
+      body: JSON.stringify({ phone, address, city, zip })
     });
 
     const data = await response.json();
 
-    if (data.ok) {
-      successMsg.textContent = 'Profile updated successfully!';
-      successMsg.style.display = 'block';
+    if (data.ok && data.user) {
+      // Update form fields from returned user object to reflect saved values
+      const user = data.user;
+      document.getElementById('profileName').value = user.name || '';
+      document.getElementById('profileEmail').value = user.email || '';
+      if (document.getElementById('profilePhone')) document.getElementById('profilePhone').value = user.phone || '';
+      document.getElementById('profileAddress').value = user.address || '';
+      document.getElementById('profileCity').value = user.city || '';
+      document.getElementById('profileZip').value = user.zip || '';
+
+      // Persist some values locally for other parts of the app
+      if (user.name) localStorage.setItem('userName', user.name);
+      if (user.phone) localStorage.setItem('userPhone', user.phone);
+
+      if (successMsg) {
+        successMsg.textContent = 'Profile updated successfully!';
+        successMsg.style.display = 'block';
+      }
+      if (errorMsg) errorMsg.style.display = 'none';
+      return true;
     } else {
-      errorMsg.textContent = data.message || 'Failed to update profile';
-      errorMsg.style.display = 'block';
+      if (errorMsg) {
+        errorMsg.textContent = data.message || 'Failed to update profile';
+        errorMsg.style.display = 'block';
+      }
+      if (successMsg) successMsg.style.display = 'none';
+      return false;
     }
   } catch (err) {
     errorMsg.textContent = 'Error updating profile: ' + err.message;
     errorMsg.style.display = 'block';
+    return false;
   }
 }

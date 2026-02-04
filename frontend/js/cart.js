@@ -36,20 +36,28 @@ function displayCart(items) {
     container.innerHTML = '<p class="text-center py-5">Your cart is empty</p>';
     updateTotal();
     updateCartCount();
-    // Disable checkout button if cart is empty
+    // Disable checkout and WhatsApp buttons if cart is empty
     const checkoutBtn = document.getElementById('checkoutBtn');
     if (checkoutBtn) {
       checkoutBtn.disabled = true;
       checkoutBtn.textContent = 'Cart is Empty';
     }
+    const whatsappBtn = document.getElementById('whatsappCheckoutBtn');
+    if (whatsappBtn) {
+      whatsappBtn.disabled = true;
+    }
     return;
   }
   
-  // Enable checkout button
+  // Enable checkout and WhatsApp buttons
   const checkoutBtn = document.getElementById('checkoutBtn');
   if (checkoutBtn) {
     checkoutBtn.disabled = false;
     checkoutBtn.textContent = 'Proceed to Checkout';
+  }
+  const whatsappBtn = document.getElementById('whatsappCheckoutBtn');
+  if (whatsappBtn) {
+    whatsappBtn.disabled = false;
   }
   
   items.forEach(item => {
@@ -189,4 +197,72 @@ function updateTotal() {
   const subtotalElem = document.getElementById("subtotal");
   if (subtotalElem) subtotalElem.innerText = "₹ " + subtotal;
   if (totalElem) totalElem.innerText = "₹ " + (subtotal + 50);
+}
+
+// Build a WhatsApp message from the cart and open chat with store number
+async function sendOrderViaWhatsApp() {
+  const userId = localStorage.getItem('userId');
+  if (!userId) {
+    alert('Please login first');
+    window.location.href = '/login.html';
+    return;
+  }
+
+  try {
+    const res = await fetch(`/api/cart/${userId}`);
+    const data = await res.json();
+    if (!data.ok) {
+      alert('Failed to load cart: ' + data.message);
+      return;
+    }
+
+    const items = data.cart.items || [];
+    if (items.length === 0) {
+      alert('Your cart is empty');
+      return;
+    }
+
+    // Build message lines
+    const lines = [];
+    lines.push('Order from Vastra Revival');
+    lines.push('');
+
+    items.forEach((item) => {
+      const p = item.productId || {};
+      const name = p.name || 'Item';
+      const qty = item.quantity || 1;
+      const price = Number(p.price || 0);
+      const subtotal = price * qty;
+      lines.push(`${name} x${qty} - ₹${price} (subtotal ₹${subtotal})`);
+    });
+
+    const subtotal = items.reduce((s, i) => s + ((i.productId?.price || 0) * i.quantity), 0);
+    const delivery = 50;
+    const total = subtotal + delivery;
+
+    lines.push('');
+    lines.push(`Subtotal: ₹${subtotal}`);
+    lines.push(`Delivery: ₹${delivery}`);
+    lines.push(`Total: ₹${total}`);
+
+    const customerName = localStorage.getItem('userName');
+    const customerPhone = localStorage.getItem('userPhone');
+    if (customerName) lines.push('');
+    if (customerName) lines.push(`Customer: ${customerName}`);
+    if (customerPhone) lines.push(`Contact: ${customerPhone}`);
+
+    lines.push('');
+    lines.push('Please confirm availability and payment instructions.');
+
+    const text = encodeURIComponent(lines.join('\n'));
+
+    // Use store WhatsApp number (no leading +)
+    const waNumber = '9779824821370';
+    const waUrl = `https://wa.me/${waNumber}?text=${text}`;
+
+    window.open(waUrl, '_blank');
+  } catch (err) {
+    console.error('WhatsApp checkout error:', err);
+    alert('Could not initiate WhatsApp checkout.');
+  }
 }

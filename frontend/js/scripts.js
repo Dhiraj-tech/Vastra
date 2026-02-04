@@ -4,6 +4,11 @@
 * Licensed under MIT (https://github.com/StartBootstrap/startbootstrap-shop-homepage/blob/master/LICENSE)
 */
 
+// Configurable API base for cross-origin/local dev.
+// By default use same-origin (empty string), override with localStorage 'apiBase' if needed:
+// localStorage.setItem('apiBase', 'http://localhost:8001')
+window.API_BASE = window.API_BASE || localStorage.getItem('apiBase') || '';
+
 // Load Header Component
 if (document.getElementById('header')) {
   fetch('components/header.html')
